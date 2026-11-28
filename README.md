@@ -71,6 +71,9 @@ src/
   processors/ui_events.py         Sends transcripts + status to the page
   handlers/idle.py                Silence nudges, then hang up
   prompts/system_prompt.py        System prompt + greeting
+  processors/metrics_recorder.py  Collects TTFB / tokens / usage per call
+  storage/schema.py               voicebot-history collection schema + indexes
+  storage/mongo.py                Creates the collection, saves each call
 ```
 
 ## 5. The WebSocket protocol (what's on the wire)

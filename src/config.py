@@ -1,7 +1,7 @@
 """All settings in one place.
 
-Only the AssemblyAI API key is read from the environment / .env file
-(ASSEMBLYAI_API_KEY). Everything else is hardcoded here; edit the values below.
+Only secrets are read from the environment / .env file
+(ASSEMBLYAI_API_KEY, MONGODB_URI). Everything else is hardcoded here; edit the values below.
 Every other module imports `settings`.
 """
 
@@ -42,6 +42,11 @@ class Settings:
     # --- Silence handling ---
     user_idle_timeout: float = 8
     max_idle_nudges: int = 2
+
+    # --- MongoDB (call history) ---
+    # Read from the environment because a real URI can contain a password.
+    mongodb_uri: str = os.getenv("MONGODB_URI", "mongodb://localhost:27017")
+    mongodb_db: str = "voicebot"
 
     # --- Debug ---
     log_audio_frames: bool = False

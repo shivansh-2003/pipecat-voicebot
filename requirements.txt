@@ -4,3 +4,4 @@ uvicorn[standard]>=0.30
 python-dotenv>=1.0
 numpy
 certifi
+pymongo>=4.9

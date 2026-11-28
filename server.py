@@ -7,6 +7,7 @@ Run:  python server.py     then open http://localhost:8000
 """
 
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import certifi
@@ -23,8 +24,15 @@ from loguru import logger
 
 from src.bot import run_bot
 from src.config import settings
+from src.storage.mongo import ensure_collection
 
-app = FastAPI(title="Pipecat Voicebot Starter")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await ensure_collection()  # creates voicebot.voicebot-history + indexes if missing
+    yield
+
+
+app = FastAPI(title="Pipecat Voicebot Starter", lifespan=lifespan)
 STATIC = Path(__file__).parent / "static"
 
 

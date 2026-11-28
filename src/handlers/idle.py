@@ -15,6 +15,7 @@ class IdleHandler:
     def __init__(self, max_nudges: int = 2):
         self.max_nudges = max_nudges
         self.nudges = 0
+        self.hung_up = False  # True once we end the call for silence
 
     def attach(self, user_aggregator):
         @user_aggregator.event_handler("on_user_turn_idle")
@@ -24,6 +25,7 @@ class IdleHandler:
             if self.nudges <= self.max_nudges:
                 await aggregator.push_frame(TTSSpeakFrame("Are you still there?"))
             else:
+                self.hung_up = True
                 await aggregator.push_frame(TTSSpeakFrame("Okay, I'll hang up now. Goodbye!"))
                 await aggregator.push_frame(EndWorkerFrame(), FrameDirection.DOWNSTREAM)
 
