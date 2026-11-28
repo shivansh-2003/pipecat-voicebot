@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pipecat Voicebot Tester</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 32px auto; padding: 0 16px; color: #1d1d1f; background: #fafaf8; }
+  h1 { font-size: 22px; font-weight: 600; margin-bottom: 4px; }
+  .sub { color: #6b6b6b; margin-top: 0; font-size: 14px; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 16px 0; }
+  button { padding: 10px 18px; border-radius: 8px; border: 1px solid #ccc; background: #fff; font-size: 15px; cursor: pointer; }
+  button.primary { background: #1f6f5c; color: #fff; border-color: #1f6f5c; }
+  button:disabled { opacity: .5; cursor: default; }
+  .pill { padding: 4px 12px; border-radius: 999px; font-size: 13px; background: #eee; }
+  .pill.listening { background: #e3f1ec; color: #0f5442; }
+  .pill.user { background: #fdf0dc; color: #7a4a06; }
+  .pill.bot { background: #e9e8fd; color: #3c3489; }
+  .meter { flex: 1; min-width: 160px; height: 10px; background: #e6e6e6; border-radius: 6px; overflow: hidden; }
+  .meter > div { height: 100%; width: 0; background: #1f6f5c; transition: width 60ms linear; }
+  #log { background: #fff; border: 1px solid #e2e2e2; border-radius: 10px; height: 360px; overflow-y: auto; padding: 12px; }
+  .msg { margin: 6px 0; line-height: 1.5; }
+  .msg .who { font-weight: 600; margin-right: 6px; }
+  .msg.user .who { color: #7a4a06; }
+  .msg.bot .who { color: #3c3489; }
+  .msg.sys { color: #888; font-size: 13px; }
+  .msg.interim { color: #999; font-style: italic; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+  .stat { background: #fff; border: 1px solid #e2e2e2; border-radius: 8px; padding: 8px 10px; font-size: 12px; color: #666; }
+  .stat b { display: block; font-size: 16px; color: #1d1d1f; font-weight: 600; }
+</style>
+</head>
+<body>
+  <h1>Pipecat voicebot tester</h1>
+  <p class="sub">Mic → WebSocket (PCM16, 16 kHz) → Pipecat → WebSocket (PCM16, 24 kHz) → speakers. Use headphones for best results.</p>
+
+  <div class="row">
+    <button id="connectBtn" class="primary">Connect &amp; talk</button>
+    <button id="disconnectBtn" disabled>Disconnect</button>
+    <span id="status" class="pill">idle</span>
+  </div>
+
+  <div class="row">
+    <span style="font-size:13px;color:#666">Mic level</span>
+    <div class="meter"><div id="level"></div></div>
+  </div>
+
+  <div id="log"></div>
+
+  <div class="stats">
+    <div class="stat">Chunks sent<b id="sChunks">0</b></div>
+    <div class="stat">Bytes sent<b id="sBytesOut">0</b></div>
+    <div class="stat">Audio bytes received<b id="sBytesIn">0</b></div>
+    <div class="stat">Interruptions<b id="sInterrupts">0</b></div>
+  </div>
+
+<script>
+// Browsers only expose the mic on secure origins (https, localhost, 127.0.0.1).
+// http://0.0.0.0:8000 (the address uvicorn prints) is NOT one, so redirect.
+if (location.hostname === "0.0.0.0") {
+  location.replace(location.href.replace("//0.0.0.0", "//localhost"));
+}
+
+// ---- Wire format: must match src/config.py ----
+const WS_URL = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
+const SAMPLE_RATE_IN = 16000;   // what we send (mic)
+const SAMPLE_RATE_OUT = 24000;  // what the bot sends back
+const CHUNK_SAMPLES = 320;      // 20 ms at 16 kHz = 320 samples = 640 bytes
+
+let ws, micCtx, playCtx, micStream, workletNode;
+let playHead = 0;               // time at which the next bot audio chunk should start
+let playing = [];               // scheduled AudioBufferSourceNodes (so we can stop them)
+let interimEl = null;
+let botEl = null;
+const stats = { chunks: 0, bytesOut: 0, bytesIn: 0, interrupts: 0 };
+
+const $ = (id) => document.getElementById(id);
+
+function log(cls, who, text) {
+  const el = document.createElement("div");
+  el.className = `msg ${cls}`;
+  el.innerHTML = who ? `<span class="who">${who}</span>` : "";
+  el.append(document.createTextNode(text));
+  $("log").append(el);
+  $("log").scrollTop = $("log").scrollHeight;
+  return el;
+}
+
+function setStatus(text, cls = "") { $("status").textContent = text; $("status").className = `pill ${cls}`; }
+
+function renderStats() {
+  $("sChunks").textContent = stats.chunks;
+  $("sBytesOut").textContent = stats.bytesOut.toLocaleString();
+  $("sBytesIn").textContent = stats.bytesIn.toLocaleString();
+  $("sInterrupts").textContent = stats.interrupts;
+}
+
+// ---------- Microphone: capture -> Float32 -> Int16 PCM -> WebSocket ----------
+// AudioWorklet runs on the audio thread and hands us 128-sample blocks.
+// We collect them into 20 ms chunks before posting to the main thread.
+const workletCode = `
+class PcmCapture extends AudioWorkletProcessor {
+  constructor() { super(); this.buf = new Float32Array(${CHUNK_SAMPLES}); this.n = 0; }
+  process(inputs) {
+    const ch = inputs[0][0];
+    if (!ch) return true;
+    for (let i = 0; i < ch.length; i++) {
+      this.buf[this.n++] = ch[i];
+      if (this.n === this.buf.length) { this.port.postMessage(this.buf.slice()); this.n = 0; }
+    }
+    return true;
+  }
+}
+registerProcessor("pcm-capture", PcmCapture);`;
+
+function floatTo16BitPCM(float32) {
+  const out = new Int16Array(float32.length);
+  for (let i = 0; i < float32.length; i++) {
+    const s = Math.max(-1, Math.min(1, float32[i]));
+    out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+  }
+  return out;
+}
+
+async function startMic() {
+  micStream = await navigator.mediaDevices.getUserMedia({
+    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+  });
+  // Asking for a 16 kHz context makes the browser resample the mic for us.
+  micCtx = new AudioContext({ sampleRate: SAMPLE_RATE_IN });
+  const url = URL.createObjectURL(new Blob([workletCode], { type: "application/javascript" }));
+  await micCtx.audioWorklet.addModule(url);
+  const source = micCtx.createMediaStreamSource(micStream);
+  workletNode = new AudioWorkletNode(micCtx, "pcm-capture");
+  workletNode.port.onmessage = (e) => {
+    const float32 = e.data;
+    // mic level meter (RMS)
+    let sum = 0; for (const v of float32) sum += v * v;
+    $("level").style.width = Math.min(100, Math.sqrt(sum / float32.length) * 400) + "%";
+
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      const pcm = floatTo16BitPCM(float32);
+      ws.send(pcm.buffer);                 // binary message: 640 bytes
+      stats.chunks++; stats.bytesOut += pcm.byteLength;
+      if (stats.chunks % 10 === 0) renderStats();
+    }
+  };
+  source.connect(workletNode);
+}
+
+// ---------- Playback: Int16 PCM bytes -> Float32 -> scheduled AudioBuffers ----------
+function playPcm(arrayBuffer) {
+  const int16 = new Int16Array(arrayBuffer);
+  if (!int16.length) return;
+  const buffer = playCtx.createBuffer(1, int16.length, SAMPLE_RATE_OUT);
+  const ch = buffer.getChannelData(0);
+  for (let i = 0; i < int16.length; i++) ch[i] = int16[i] / 32768;
+
+  const src = playCtx.createBufferSource();
+  src.buffer = buffer;
+  src.connect(playCtx.destination);
+  const now = playCtx.currentTime;
+  if (playHead < now) playHead = now + 0.02;   // small cushion against crackles
+  src.start(playHead);
+  playHead += buffer.duration;
+  playing.push(src);
+  src.onended = () => { playing = playing.filter((s) => s !== src); };
+}
+
+function stopPlayback() {
+  playing.forEach((s) => { try { s.stop(); } catch {} });
+  playing = [];
+  playHead = 0;
+}
+
+// ---------- Server JSON events ----------
+function handleEvent(msg) {
+  switch (msg.type) {
+    case "interrupt":
+      stopPlayback(); stats.interrupts++; renderStats();
+      log("sys", "", "⏹ interrupted: bot audio flushed");
+      botEl = null;
+      break;
+    case "user_transcript":
+      if (!msg.final) {
+        if (!interimEl) interimEl = log("user interim", "You", "");
+        interimEl.lastChild.textContent = msg.text;
+      } else {
+        if (interimEl) interimEl.remove();
+        interimEl = null;
+        log("user", "You", msg.text);
+        botEl = null;
+      }
+      break;
+    case "bot_text":
+      if (!botEl) botEl = log("bot", "Bot", "");
+      botEl.lastChild.textContent += (botEl.lastChild.textContent ? " " : "") + msg.text;
+      $("log").scrollTop = $("log").scrollHeight;
+      break;
+    case "status": {
+      const map = {
+        user_speaking: ["you are speaking", "user"],
+        user_stopped: ["thinking…", ""],
+        bot_speaking: ["bot speaking", "bot"],
+        bot_stopped: ["listening", "listening"],
+      };
+      const [t, c] = map[msg.status] || [msg.status, ""];
+      setStatus(t, c);
+      if (msg.status === "bot_stopped") botEl = null;
+      break;
+    }
+    default:
+      log("sys", "", JSON.stringify(msg));
+  }
+}
+
+// ---------- Connect / disconnect ----------
+async function connect() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    log("sys", "", `Microphone unavailable: ${location.origin} is not a secure origin. ` +
+      "Open http://localhost:8000 (or use https).");
+    return;
+  }
+  $("connectBtn").disabled = true;
+  playCtx = new AudioContext({ sampleRate: SAMPLE_RATE_OUT });
+  ws = new WebSocket(WS_URL);
+  ws.binaryType = "arraybuffer";
+
+  ws.onopen = async () => {
+    log("sys", "", `connected to ${WS_URL}`);
+    setStatus("listening", "listening");
+    try { await startMic(); }
+    catch (e) { log("sys", "", "mic error: " + e.message); disconnect(); return; }
+    $("disconnectBtn").disabled = false;
+  };
+  ws.onmessage = (e) => {
+    if (e.data instanceof ArrayBuffer) {          // binary = bot audio
+      stats.bytesIn += e.data.byteLength;
+      playPcm(e.data);
+    } else {                                      // text = JSON event
+      try { handleEvent(JSON.parse(e.data)); } catch { log("sys", "", e.data); }
+    }
+  };
+  ws.onclose = () => { log("sys", "", "disconnected"); cleanup(); };
+  ws.onerror = () => log("sys", "", "websocket error (is the server running?)");
+}
+
+function cleanup() {
+  stopPlayback();
+  workletNode?.disconnect();
+  micStream?.getTracks().forEach((t) => t.stop());
+  micCtx?.close(); playCtx?.close();
+  micCtx = playCtx = workletNode = micStream = null;
+  $("level").style.width = "0%";
+  $("connectBtn").disabled = false;
+  $("disconnectBtn").disabled = true;
+  setStatus("idle");
+  renderStats();
+}
+
+function disconnect() { if (ws) ws.close(); }
+
+$("connectBtn").onclick = connect;
+$("disconnectBtn").onclick = disconnect;
+</script>
+</body>
+</html>
