@@ -9,6 +9,7 @@
   "date_of_birth":       ISODate("1998-04-23"),
   "age_at_submission":   27,
   "years_of_experience": 4.5,
+  "pan":                 "ABCPE1234F",
   "session_id":          "3f2c...",                  # links to voicebot-history
   "source":              "voice_lead_agent",
   "created_at":          ISODate, "updated_at": ISODate
@@ -38,7 +39,7 @@ VALIDATOR = {
         "bsonType": "object",
         "required": [
             "email", "full_name", "pincode", "career_interest", "date_of_birth",
-            "years_of_experience", "source", "created_at", "updated_at",
+            "years_of_experience", "pan", "source", "created_at", "updated_at",
         ],
         "properties": {
             "email": {"bsonType": "string", "pattern": r"^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,24}$", "maxLength": 254},
@@ -49,6 +50,8 @@ VALIDATOR = {
             "date_of_birth": {"bsonType": "date"},
             "age_at_submission": {"bsonType": "int", "minimum": v.MIN_AGE, "maximum": v.MAX_AGE},
             "years_of_experience": {"bsonType": ["double", "int"], "minimum": 0, "maximum": v.MAX_EXPERIENCE},
+            # ponytail: PAN in plain text, encrypt before this leaves local development
+            "pan": {"bsonType": "string", "pattern": r"^[A-Z]{3}P[A-Z][0-9]{4}[A-Z]$"},
             "session_id": {"bsonType": "string"},
             "source": {"bsonType": "string"},
             "created_at": {"bsonType": "date"},
@@ -94,6 +97,7 @@ async def save_customer(form, session_id: str) -> str | None:
         "date_of_birth": datetime.combine(form.date_of_birth, time.min, tzinfo=timezone.utc),
         "age_at_submission": v.age_on(form.date_of_birth, v.today()),
         "years_of_experience": float(form.years_of_experience),
+        "pan": form.pan,
         "session_id": session_id,
         "source": "voice_lead_agent",
         "updated_at": now,

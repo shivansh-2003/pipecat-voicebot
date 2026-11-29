@@ -61,7 +61,7 @@ VALIDATOR = {
         "properties": {
             "session_id": {"bsonType": "string"},
             "status": {"enum": ["active", "completed"]},
-            "end_reason": {"enum": ["client_disconnected", "idle_hangup", "error", None]},
+            "end_reason": {"enum": ["client_disconnected", "idle_hangup", "bot_hangup", "error", None]},
             "error": {"bsonType": ["string", "null"]},
             "started_at": {"bsonType": "date"},
             "ended_at": {"bsonType": ["date", "null"]},

@@ -74,6 +74,11 @@ src/
   processors/metrics_recorder.py  Collects TTFB / tokens / usage per call
   storage/schema.py               voicebot-history collection schema + indexes
   storage/mongo.py                Creates the collection, saves each call
+src_leadagent/                    Lead agent: form tools, PAN capture, policy search (Chroma)
+                                  English + Hindi; needs OPENAI_API_KEY and CARTESIA_API_KEY in .env
+server_leadagent.py               its server, port 8001
+kb/docs/                          extra policy docs it searches, with src_leadagent/kb/
+tests/test_leadagent.py           python -m tests.test_leadagent [--live]
 ```
 
 ## 5. The WebSocket protocol (what's on the wire)
@@ -108,5 +113,4 @@ Formula: **bytes = sample_rate × seconds × 2** (16-bit = 2 bytes per sample, m
 
 - `processors/` – noise filter (`audio_in_filter`), custom VAD logging, recording with `AudioBufferProcessor`
 - `turns/` – min-words barge-in, protecting the greeting with mute strategies
-- `agents/` – the LangGraph + agent layer from the HR onboarding design
 - `serializers/` – Exotel / Twilio serializers for real phone calls (8 kHz)

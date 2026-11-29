@@ -4,9 +4,12 @@ Later you can make these read a campaign config and return different
 providers (Sarvam, Deepgram, Cartesia...) without touching bot.py.
 """
 
+from pipecat.pipeline.service_switcher import ServiceSwitcher
 from pipecat.services.assemblyai.stt import AssemblyAISTTService
 from pipecat.services.assemblyai.tts import AssemblyAITTSService
-from pipecat.services.ollama.llm import OLLamaLLMService
+from pipecat.services.cartesia.tts import CartesiaTTSService
+from pipecat.services.openai.llm import OpenAILLMService
+from pipecat.transcriptions.language import Language
 
 from src_leadagent.config import settings
 from src_leadagent.prompts.system_prompt import build_system_prompt
@@ -16,26 +19,27 @@ def make_stt() -> AssemblyAISTTService:
     """AssemblyAI streaming speech-to-text (Universal-3 Pro)."""
     return AssemblyAISTTService(
         api_key=settings.assemblyai_api_key,
-        settings=AssemblyAISTTService.Settings(model=settings.stt_model),
+        settings=AssemblyAISTTService.Settings(
+            model=settings.stt_model, language_codes=[Language(code) for code in settings.stt_languages]),
         # True (default) = Pipecat's VAD + Smart Turn decide when you finished
         # speaking. AssemblyAI just returns transcripts fast.
         vad_force_turn_endpoint=True,
     )
 
 
-def make_llm() -> OLLamaLLMService:
-    """Local LLM through Ollama's OpenAI-compatible API."""
-    return OLLamaLLMService(
-        base_url=settings.ollama_base_url,
-        settings=OLLamaLLMService.Settings(
-            model=settings.ollama_model,
+def make_llm() -> OpenAILLMService:
+    """OpenAI through the Chat Completions API."""
+    return OpenAILLMService(
+        api_key=settings.openai_api_key,
+        settings=OpenAILLMService.Settings(
+            model=settings.llm_model,
             system_instruction=build_system_prompt(),  # built per call: includes today's date
-            temperature=0.3,  # lower = more reliable tool calls
+            extra={"reasoning_effort": settings.llm_reasoning_effort},
         ),
     )
 
 
-def make_tts() -> AssemblyAITTSService:
+def make_english_tts() -> AssemblyAITTSService:
     """AssemblyAI streaming text-to-speech."""
     tts_settings = AssemblyAITTSService.Settings(model=settings.tts_model)
     if settings.tts_voice:
@@ -43,3 +47,18 @@ def make_tts() -> AssemblyAITTSService:
             model=settings.tts_model, voice=settings.tts_voice
         )
     return AssemblyAITTSService(api_key=settings.assemblyai_api_key, settings=tts_settings)
+
+
+def make_hindi_tts() -> CartesiaTTSService:
+    """Cartesia streaming text-to-speech, used only while the call is in Hindi."""
+    return CartesiaTTSService(
+        api_key=settings.cartesia_api_key,
+        settings=CartesiaTTSService.Settings(
+            model=settings.cartesia_model, voice=settings.cartesia_voice_id, language=Language.HI),
+    )
+
+
+def make_tts() -> tuple[ServiceSwitcher, dict]:
+    """The pipeline's TTS step and its voice per language. The first one (English) starts active."""
+    voices = {"en": make_english_tts(), "hi": make_hindi_tts()}
+    return ServiceSwitcher(services=list(voices.values())), voices

@@ -96,7 +96,7 @@ class CallRecorder:
                 "config": {
                     "agent": "leadagent",
                     "stt_model": settings.stt_model,
-                    "llm_model": settings.ollama_model,
+                    "llm_model": settings.llm_model,
                     "tts_model": settings.tts_model,
                     "tts_voice": settings.tts_voice,
                     "audio_in_sample_rate": settings.audio_in_sample_rate,
@@ -160,18 +160,20 @@ class CallRecorder:
     def add_latency(self, key: str, seconds: float):
         self._latency.setdefault(key, []).append(float(seconds))
 
-    def _metrics_doc(self) -> dict:
-        latency = {
+    def latency_summary(self) -> dict:
+        return {
             k: {"count": len(v), "avg": round(sum(v) / len(v), 4), "min": round(min(v), 4), "max": round(max(v), 4)}
             for k, v in self._latency.items()
             if v
         }
+
+    def _metrics_doc(self) -> dict:
         return {
             "user_turns": self.user_turns,
             "bot_turns": self.bot_turns,
             "interruptions": self.interruptions,
             "idle_nudges": self.idle_nudges,
-            "latency": latency,
+            "latency": self.latency_summary(),
             "llm_tokens": self.llm_tokens,
             "stt_audio_secs": round(self.stt_audio_secs, 3),
             "tts_characters": self.tts_characters,

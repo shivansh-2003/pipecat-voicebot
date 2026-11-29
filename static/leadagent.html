@@ -295,7 +295,10 @@ function renderUpdate(msg) {
   if (el) {
     const err = el.querySelector(".err");
     el.classList.remove("flash", "bad"); void el.offsetWidth;  // restart animation
-    if (msg.ok) {
+    if (msg.partial != null) {  // PAN still incomplete
+      el.classList.remove("ok");
+      err.hidden = false; err.textContent = `So far: ${msg.partial}`;
+    } else if (msg.ok) {
       el.classList.add("ok", "flash"); err.hidden = true;
     } else {
       el.classList.add("bad");
@@ -307,7 +310,7 @@ function renderUpdate(msg) {
   const chosen = msg.values.career_interest;
   document.querySelectorAll(".cat").forEach((c) => c.classList.toggle("on", c.textContent === chosen));
   $("banner").className = "banner";  // any change needs a new confirmation
-  log("sys", "", msg.ok ? `✓ saved ${msg.field}` : `✗ ${msg.field} rejected: ${msg.error}`);
+  log("sys", "", msg.partial != null ? `… ${msg.field}: ${msg.partial.length} / 10 characters` : msg.ok ? `✓ saved ${msg.field}` : `✗ ${msg.field} rejected: ${msg.error}`);
 }
 
 // ---------- Connect / disconnect ----------

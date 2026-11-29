@@ -6,6 +6,7 @@
 Run:  python server_leadagent.py     then open http://localhost:8001
 """
 
+import asyncio
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -24,13 +25,20 @@ from loguru import logger
 
 from src_leadagent.bot import run_bot
 from src_leadagent.config import settings
+from src_leadagent.knowledge import ingest
+from src_leadagent.logs import setup_file_logging
 from src_leadagent.storage.customers import ensure_customers_collection
 from src_leadagent.storage.mongo import ensure_collection
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    logger.info(f"Logging to {setup_file_logging()}")
     await ensure_collection()  # voicebot.voicebot-history (call transcripts + metrics)
     await ensure_customers_collection()  # voicebot.customer_details (validated leads)
+    try:
+        logger.info(f"Policies ready: {await asyncio.to_thread(ingest)} sections")
+    except Exception as e:  # lead capture still works without embeddings
+        logger.warning(f"Policy ingest failed, get_additional_context won't find anything: {e}")
     yield
 
 
@@ -45,7 +53,7 @@ async def index():
 
 @app.get("/health")
 async def health():
-    return {"ok": True, "llm": settings.ollama_model, "stt": settings.stt_model, "tts": settings.tts_model}
+    return {"ok": True, "llm": settings.llm_model, "stt": settings.stt_model, "tts": settings.tts_model}
 
 
 @app.websocket("/ws")
@@ -61,6 +69,10 @@ async def websocket_endpoint(websocket: WebSocket):
 if __name__ == "__main__":
     if not settings.assemblyai_api_key:
         raise SystemExit("ASSEMBLYAI_API_KEY is missing. Copy .env.example to .env and fill it in.")
+    if not settings.cartesia_api_key:
+        raise SystemExit("CARTESIA_API_KEY is missing (Hindi voice). Add it to .env.")
+    if not settings.openai_api_key:
+        raise SystemExit("OPENAI_API_KEY is missing (LLM and policy search). Add it to .env.")
     # Bind on all interfaces, but open the page via localhost: browsers only
     # allow the microphone on secure origins, and http://0.0.0.0 is not one.
     logger.info("Open http://localhost:8001 in your browser (not 0.0.0.0)")

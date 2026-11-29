@@ -11,8 +11,8 @@ Frame flow (top to bottom = downstream):
     stt                    InputAudioRawFrame -> TranscriptionFrame  (AssemblyAI)
     UIEventSender(user)    sends transcripts + speaking status to the page
     user aggregator        VAD + turn detection; on end of turn adds your text to the context
-    llm                    context -> LLMTextFrame tokens  (Ollama)
-    tts                    text -> TTSAudioRawFrame  (AssemblyAI)
+    llm                    context -> LLMTextFrame tokens  (OpenAI)
+    tts                    text -> TTSAudioRawFrame  (AssemblyAI; Cartesia while in Hindi)
     transport.output()     audio frames -> browser PCM bytes, paced in real time
     UIEventSender(bot)     sends the words the bot actually spoke
     assistant aggregator   stores the bot's reply in the context
@@ -27,6 +27,7 @@ from loguru import logger
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.audio.vad.vad_analyzer import VADParams
 from pipecat.frames.frames import OutputTransportMessageUrgentFrame, TTSSpeakFrame
+from pipecat.observers.user_bot_latency_observer import UserBotLatencyObserver
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
 from pipecat.processors.aggregators.llm_context import LLMContext
@@ -44,6 +45,7 @@ from src_leadagent.agent.lead_form import LeadForm
 from src_leadagent.agent.tools import build_tools, reference_event, register_tools
 from src_leadagent.config import settings
 from src_leadagent.handlers.idle import IdleHandler
+from src_leadagent.logs import ROOT
 from src_leadagent.processors.audio_inspector import AudioInspector
 from src_leadagent.processors.metrics_recorder import MetricsRecorder
 from src_leadagent.processors.ui_events import UIEventSender
@@ -91,22 +93,22 @@ def build_aggregators(context: LLMContext) -> LLMContextAggregatorPair:
 
 async def run_bot(websocket: WebSocket):
     transport = build_transport(websocket)
-    stt, llm, tts = make_stt(), make_llm(), make_tts()
+    stt, llm = make_stt(), make_llm()
+    tts, voices = make_tts()  # tts switches between the voices
 
     context = LLMContext(tools=build_tools())
     aggregators = build_aggregators(context)
-    idle = IdleHandler(max_nudges=settings.max_idle_nudges)
+    form = LeadForm()  # this caller's answers, filled only through validated tools
+    idle = IdleHandler(max_nudges=settings.max_idle_nudges, language=lambda: form.language)
     idle.attach(aggregators.user())
 
     recorder = CallRecorder()
     recorder.attach(aggregators.user(), aggregators.assistant())
 
-    form = LeadForm()  # this caller's answers, filled only through validated tools
-
     async def notify(message: dict):  # JSON event -> browser (see static/leadagent.html)
         await transport.output().send_message(OutputTransportMessageUrgentFrame(message=message))
 
-    register_tools(llm, form, recorder.session_id, notify)
+    register_tools(llm, form, recorder.session_id, notify, recorder.add_latency, voices)
 
     processors = [transport.input()]
     if settings.log_audio_frames:
@@ -120,13 +122,23 @@ async def run_bot(websocket: WebSocket):
         transport.output(),
         UIEventSender(transport.output(), watch="bot"),
         aggregators.assistant(),
-        MetricsRecorder(recorder, {stt.name: "stt", llm.name: "llm", tts.name: "tts"}),
+        MetricsRecorder(recorder, {stt.name: "stt", llm.name: "llm",
+                                   voices["en"].name: "tts", voices["hi"].name: "tts_hi"}),
     ]
     pipeline = Pipeline(processors)
+
+    turn_latency = UserBotLatencyObserver()
+
+    @turn_latency.event_handler("on_latency_measured")
+    async def on_latency_measured(observer, seconds):  # what the caller actually waits
+        recorder.add_latency("turn_response", seconds)
+        log = logger.warning if seconds > 5 else logger.info
+        log(f"[turn] caller stopped -> bot speaking {seconds * 1000:.0f} ms")
 
     worker = PipelineWorker(
         pipeline,
         name="leadagent",
+        observers=[turn_latency],
         params=PipelineParams(
             audio_in_sample_rate=settings.audio_in_sample_rate,
             audio_out_sample_rate=settings.audio_out_sample_rate,
@@ -148,6 +160,7 @@ async def run_bot(websocket: WebSocket):
         await runner.cancel()
 
     await recorder.start()
+    logger.info(f"[lead] call started, session {recorder.session_id}")
     try:
         await runner.add_workers(worker)
         await runner.run()
@@ -155,6 +168,9 @@ async def run_bot(websocket: WebSocket):
         await recorder.finish("error", traceback.format_exc())
         raise
     else:
-        await recorder.finish("idle_hangup" if idle.hung_up else "client_disconnected")
+        await recorder.finish("bot_hangup" if form.ended else "idle_hangup" if idle.hung_up else "client_disconnected")
     finally:
+        for key, s in sorted(recorder.latency_summary().items()):
+            logger.info(f"[latency] summary {key}: count={s['count']} avg={s['avg'] * 1000:.0f} ms max={s['max'] * 1000:.0f} ms")
         logger.info(f"[lead] call ended, submitted={form.submitted}, missing={form.missing()}")
+        logger.info(f"[lead] log file for this call: {ROOT / settings.log_file}")

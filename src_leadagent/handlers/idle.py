@@ -10,9 +10,12 @@ from loguru import logger
 from pipecat.frames.frames import EndWorkerFrame, TTSSpeakFrame
 from pipecat.processors.frame_processor import FrameDirection
 
+from src_leadagent.config import LINES
+
 
 class IdleHandler:
-    def __init__(self, max_nudges: int = 2):
+    def __init__(self, max_nudges: int = 2, language=lambda: "en"):
+        self.language = language  # the call's current language, read when speaking
         self.max_nudges = max_nudges
         self.nudges = 0
         self.hung_up = False  # True once we end the call for silence
@@ -23,10 +26,10 @@ class IdleHandler:
             self.nudges += 1
             logger.info(f"User idle (nudge {self.nudges}/{self.max_nudges})")
             if self.nudges <= self.max_nudges:
-                await aggregator.push_frame(TTSSpeakFrame("Are you still there?"))
+                await aggregator.push_frame(TTSSpeakFrame(LINES[self.language()]["still_there"]))
             else:
                 self.hung_up = True
-                await aggregator.push_frame(TTSSpeakFrame("Okay, I'll hang up now. Goodbye!"))
+                await aggregator.push_frame(TTSSpeakFrame(LINES[self.language()]["idle_goodbye"]))
                 await aggregator.push_frame(EndWorkerFrame(), FrameDirection.DOWNSTREAM)
 
         @user_aggregator.event_handler("on_user_turn_started")
