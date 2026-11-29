@@ -1,7 +1,8 @@
 """All settings in one place.
 
 Only secrets are read from the environment / .env file
-(ASSEMBLYAI_API_KEY, CARTESIA_API_KEY, OPENAI_API_KEY, MONGODB_URI). Everything else is hardcoded here; edit the values below.
+(ASSEMBLYAI_API_KEY, CARTESIA_API_KEY, OPENAI_API_KEY,
+PINECONE_API_KEY, MONGODB_URI). Everything else is hardcoded here; edit the values below.
 Every other module imports `settings`.
 """
 
@@ -29,7 +30,7 @@ class Settings:
     cartesia_model: str = "sonic-3.6"
     cartesia_voice_id: str = "0f14d8cb-f039-41fe-a813-a9b4bee7eed8"  # Meera - Bright Companion
 
-    # --- OpenAI (LLM and policy-search embeddings) ---
+    # --- OpenAI (LLM) ---
     openai_api_key: str = os.getenv("OPENAI_API_KEY", "")
     llm_model: str = "gpt-6-luna"
     # Chat Completions only allows tool calls for this model with "none". Also the fastest setting.
@@ -49,13 +50,18 @@ class Settings:
     vad_min_volume: float = 0.6
 
     # --- Company policy search (get_additional_context) ---
-    embedding_model: str = "text-embedding-3-small"
-    chroma_path: str = "data/chroma"  # relative to the project root
-    # a new name per embedding model: vectors from different models can't be mixed
-    policy_collection: str = "leadagent_policies_openai"
+    pinecone_api_key: str = os.getenv("PINECONE_API_KEY", "")
+    # the index must embed its chunk_text field itself, with text-embedding-3-small (cosine)
+    pinecone_index: str = "voice"
+    # ingest() deletes whatever else is in this namespace, so keep it for the policies only
+    pinecone_namespace: str = "leadagent-policies"
     kb_dirs: tuple[str, ...] = ("src_leadagent/kb", "kb/docs")  # every .md inside, from the project root
     # closing_scripts is call dialogue; privacy promises the PAN is never read back, but this bot reads it back
     kb_skip: tuple[str, ...] = ("closing_scripts.md", "privacy.md")
+    # characters per chunk; neighbouring `##` sections are joined to reach them (run ingest after a change)
+    chunk_min_chars: int = 300
+    chunk_target_chars: int = 400
+    chunk_max_chars: int = 600
     policy_top_k: int = 5  # the kb folders overlap, so copies of a section take slots
     # cosine; only drops clearly unrelated text, the LLM judges the rest.
     # ponytail: a first guess for text-embedding-3-small; tune it with `python -m tests.test_leadagent --live`

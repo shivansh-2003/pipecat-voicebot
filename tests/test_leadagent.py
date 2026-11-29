@@ -1,7 +1,7 @@
 """Checks for src_leadagent. No framework needed.
 
     python -m tests.test_leadagent          PAN rules and pieces, languages, PAN timing, hang-up
-    python -m tests.test_leadagent --live   + ingest and policy search (needs OPENAI_API_KEY)
+    python -m tests.test_leadagent --live   + ingest and policy search (needs OPENAI_API_KEY and PINECONE_API_KEY)
 """
 
 import asyncio
@@ -163,9 +163,13 @@ async def ending():
 
 
 def search():
-    from src_leadagent.knowledge import ingest, retrieve
+    from src_leadagent.knowledge import ingest, pack, retrieve
+    parts = [f"T{i}\n" + "x" * 160 for i in range(7)]
+    chunks = pack(parts)
+    assert [s for c in chunks for s in c] == parts  # nothing lost, split or reordered
+    assert all(300 <= len("\n\n".join(c)) <= 600 for c in chunks), chunks
     count = ingest()
-    assert count == ingest() and count > 100, count  # re-runnable
+    assert count == ingest() and count > 30, count  # re-runnable
     for question, heading in [
         ("How many paid leaves do I get?", "Paid leave"), ("What is the notice period?", "Notice period"),
         ("Can I work from home?", "Hybrid work policy"), ("How long is maternity leave?", "Maternity leave"),
@@ -174,9 +178,9 @@ def search():
         ("How much is the referral bonus?", "Employee referral programme"),
         ("Where do I collect my laptop?", ("Collecting your laptop", "Laptop and equipment")), ("Which days is the office closed?", "Holiday list"),
     ]:
-        got = [s.splitlines()[0] for s in retrieve(question)]
+        got = [s.splitlines()[0] for chunk in retrieve(question) for s in chunk.split("\n\n")]
         assert any(g.startswith(heading) for g in got), (question, got)  # kb/docs titles are longer copies
-    print(f"{count} policy sections searched")
+    print(f"{count} policy chunks searched")
 
 
 if __name__ == "__main__":

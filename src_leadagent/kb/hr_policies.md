@@ -1,6 +1,6 @@
 # Acme HR Policy Manual
 
-Sample policies for a fictional company, written for testing retrieval. Each `##` section is one chunk in Chroma, so every section must make sense on its own.
+Sample policies for a fictional company, written for testing retrieval. Neighbouring `##` sections are joined into chunks in Pinecone, so keep related sections next to each other.
 
 # 1. Company and employment basics
 

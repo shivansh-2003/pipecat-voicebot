@@ -5,7 +5,7 @@
     save_pan                                         -> collects the PAN, in pieces if needed, with slower turn detection
     switch_language                                  -> English <-> Hindi, when the caller asks
     submit_details                                   -> final check + write to MongoDB
-    get_additional_context                           -> search the company policies (Chroma)
+    get_additional_context                           -> search the company policies (Pinecone)
     end_call                                         -> speak the closing line, then disconnect
 
 Every call is logged with its arguments, result and time: "[tool] <name> ..." (PAN values are never logged).
@@ -262,7 +262,7 @@ def register_tools(llm, form: LeadForm, session_id: str, notify=_no_notify, reco
         start = time.perf_counter()
         try:
             sections = await asyncio.to_thread(retrieve, query)  # off the audio loop
-        except Exception as e:  # OpenAI or Chroma down: the call carries on
+        except Exception as e:  # OpenAI or Pinecone down: the call carries on
             logger.error(f"[kb] search failed: {type(e).__name__}: {e}")
             sections = []
         logger.info(f"[latency] retrieval {timing('retrieval', start)}")

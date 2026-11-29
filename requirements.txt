@@ -5,5 +5,5 @@ python-dotenv>=1.0
 numpy
 certifi
 pymongo>=4.9
-chromadb>=1.5
+pinecone>=10.3
 openai

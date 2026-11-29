@@ -36,8 +36,8 @@ async def lifespan(app: FastAPI):
     await ensure_collection()  # voicebot.voicebot-history (call transcripts + metrics)
     await ensure_customers_collection()  # voicebot.customer_details (validated leads)
     try:
-        logger.info(f"Policies ready: {await asyncio.to_thread(ingest)} sections")
-    except Exception as e:  # lead capture still works without embeddings
+        logger.info(f"Policies ready: {await asyncio.to_thread(ingest)} chunks")
+    except Exception as e:  # lead capture still works without policy search
         logger.warning(f"Policy ingest failed, get_additional_context won't find anything: {e}")
     yield
 
@@ -72,7 +72,7 @@ if __name__ == "__main__":
     if not settings.cartesia_api_key:
         raise SystemExit("CARTESIA_API_KEY is missing (Hindi voice). Add it to .env.")
     if not settings.openai_api_key:
-        raise SystemExit("OPENAI_API_KEY is missing (LLM and policy search). Add it to .env.")
+        raise SystemExit("OPENAI_API_KEY is missing (LLM). Add it to .env.")
     # Bind on all interfaces, but open the page via localhost: browsers only
     # allow the microphone on secure origins, and http://0.0.0.0 is not one.
     logger.info("Open http://localhost:8001 in your browser (not 0.0.0.0)")
