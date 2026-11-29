@@ -1,9 +1,9 @@
-pipecat-ai[assemblyai,cartesia,silero,websocket]>=1.17.0
-fastapi>=0.115
-uvicorn[standard]>=0.30
-python-dotenv>=1.0
-numpy
+pipecat-ai[assemblyai,cartesia,silero,websocket]==1.17.0
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+python-dotenv==1.2.4
+numpy==2.5.5
 certifi
-pymongo>=4.9
-pinecone>=10.3
-openai
+pymongo==4.20.2
+pinecone==10.3.0
+openai==3.60.0

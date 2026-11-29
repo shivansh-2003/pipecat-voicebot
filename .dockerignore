@@ -1,0 +1,9 @@
+# keep secrets and local data out of the image
+**/.env
+**/.env.*
+**/__pycache__
+**/*.pyc
+**/*.log
+.git
+logs
+data

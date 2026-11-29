@@ -75,5 +75,6 @@ if __name__ == "__main__":
         raise SystemExit("OPENAI_API_KEY is missing (LLM). Add it to .env.")
     # Bind on all interfaces, but open the page via localhost: browsers only
     # allow the microphone on secure origins, and http://0.0.0.0 is not one.
-    logger.info("Open http://localhost:8001 in your browser (not 0.0.0.0)")
-    uvicorn.run(app, host="0.0.0.0", port=8001)
+    port = int(os.getenv("PORT", "8001"))  # hosts such as Render set PORT
+    logger.info(f"Open http://localhost:{port} in your browser (not 0.0.0.0)")
+    uvicorn.run(app, host="0.0.0.0", port=port)
