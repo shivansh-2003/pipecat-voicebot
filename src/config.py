@@ -45,7 +45,7 @@ class Settings:
     audio_out_sample_rate: int = 24000
 
     # --- Noise suppression on the caller's audio, before VAD and STT (runs locally) ---
-    noise_filter: bool = False
+    noise_filter: bool = True
 
     # --- VAD (Silero) ---
     vad_confidence: float = 0.7
