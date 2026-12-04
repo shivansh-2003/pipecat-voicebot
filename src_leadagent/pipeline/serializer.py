@@ -54,6 +54,7 @@ class BrowserFrameSerializer(FrameSerializer):
             # User barged in: drop audio still inside the resampler and
             # tell the browser to flush its playback queue.
             await self._reset_audio_out()
+            logger.info("[audio] telling the browser to flush its playback")
             return json.dumps({"type": "interrupt"})
 
         if isinstance(frame, AudioRawFrame):

@@ -6,7 +6,7 @@ and the per-call LeadForm that holds the validated answers.
 
 Frame flow (top to bottom = downstream):
 
-    transport.input()      browser PCM bytes -> InputAudioRawFrame (+ Silero VAD runs on these)
+    transport.input()      browser PCM bytes -> RNNoise -> InputAudioRawFrame (+ Silero VAD runs on these)
     AudioInspector         (optional) prints bytes / ms / volume of each audio frame
     stt                    InputAudioRawFrame -> TranscriptionFrame  (AssemblyAI)
     UIEventSender(user)    sends transcripts + speaking status to the page
@@ -24,6 +24,7 @@ import traceback
 from fastapi import WebSocket
 from loguru import logger
 
+from pipecat.audio.filters.rnnoise_filter import RNNoiseFilter
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.audio.vad.vad_analyzer import VADParams
 from pipecat.frames.frames import OutputTransportMessageUrgentFrame, TTSSpeakFrame
@@ -44,6 +45,7 @@ from pipecat.workers.runner import WorkerRunner
 from src_leadagent.agent.lead_form import LeadForm
 from src_leadagent.agent.tools import build_tools, reference_event, register_tools
 from src_leadagent.config import ROOT, settings
+from src_leadagent.pipeline.event_logger import EventLogger, log_turn_events
 from src_leadagent.pipeline.idle import IdleHandler
 from src_leadagent.pipeline.audio_inspector import AudioInspector
 from src_leadagent.pipeline.metrics import MetricsRecorder
@@ -65,7 +67,7 @@ def build_transport(websocket: WebSocket) -> FastAPIWebsocketTransport:
                 audio_in_sample_rate=settings.audio_in_sample_rate,
                 audio_out_sample_rate=settings.audio_out_sample_rate,
             ),
-            # audio_in_filter=...  <- noise filter (Krisp/RNNoise) goes here later
+            audio_in_filter=RNNoiseFilter() if settings.noise_filter else None,  # one per call: it keeps state
         ),
     )
 
@@ -100,6 +102,7 @@ async def run_bot(websocket: WebSocket):
     form = LeadForm()  # this caller's answers, filled only through validated tools
     idle = IdleHandler(max_nudges=settings.max_idle_nudges, language=lambda: form.language)
     idle.attach(aggregators.user())
+    log_turn_events(aggregators.user(), aggregators.assistant())
 
     recorder = CallRecorder()
     recorder.attach(aggregators.user(), aggregators.assistant())
@@ -125,6 +128,8 @@ async def run_bot(websocket: WebSocket):
                                    voices["en"].name: "tts", voices["hi"].name: "tts_hi"}),
     ]
     pipeline = Pipeline(processors)
+    logger.info(f"[pipeline] built: {' -> '.join(p.name for p in processors)}")
+    logger.info(f"[audio] noise filter {'on (RNNoise)' if settings.noise_filter else 'off'}")
 
     turn_latency = UserBotLatencyObserver()
 
@@ -137,7 +142,7 @@ async def run_bot(websocket: WebSocket):
     worker = PipelineWorker(
         pipeline,
         name="leadagent",
-        observers=[turn_latency],
+        observers=[turn_latency, EventLogger()],
         params=PipelineParams(
             audio_in_sample_rate=settings.audio_in_sample_rate,
             audio_out_sample_rate=settings.audio_out_sample_rate,

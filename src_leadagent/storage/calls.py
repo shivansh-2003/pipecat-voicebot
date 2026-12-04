@@ -135,6 +135,7 @@ class CallRecorder:
             self.bot_turns += 1
             self.interruptions += int(interrupted)
         msg = {"role": role, "content": content.strip(), "timestamp": _parse_ts(timestamp), "interrupted": interrupted}
+        logger.info(f"[db] saving {role} message, {len(msg['content'])} chars, interrupted={interrupted}")
         await self._write("update_one", {"session_id": self.session_id}, {"$push": {"messages": msg}})
 
     def attach(self, user_aggregator, assistant_aggregator):

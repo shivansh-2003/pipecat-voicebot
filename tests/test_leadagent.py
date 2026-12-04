@@ -9,6 +9,8 @@ import sys
 from dataclasses import replace
 from types import SimpleNamespace
 
+from loguru import logger
+
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.frames.frames import (
     EndWorkerFrame,
@@ -20,6 +22,7 @@ from pipecat.frames.frames import (
 )
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.processors.filters.identity_filter import IdentityFilter
 from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair, LLMUserAggregatorParams
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.tests.utils import run_test
@@ -31,6 +34,7 @@ from src_leadagent.agent.tools import register_tools
 from src_leadagent.config import settings
 from src_leadagent.prompts.lines import LINES
 from src_leadagent.logs import mask_pan
+from src_leadagent.pipeline.event_logger import EventLogger
 
 
 def pan_rules():
@@ -164,6 +168,19 @@ async def ending():
         assert "[PAN]" in record["message"] and "1" not in record["message"], record
 
 
+async def event_log():
+    """EventLogger writes each event once, and keeps what was said out of INFO."""
+    lines = []
+    sink = logger.add(lines.append, level="INFO", format="{message}", filter="src_leadagent.pipeline.event_logger")
+    try:
+        await run_test(Pipeline([IdentityFilter(), IdentityFilter()]), observers=[EventLogger()],
+                       frames_to_send=[TextFrame("x"), TTSSpeakFrame("Your PAN is A B C P M")])
+    finally:
+        logger.remove(sink)
+    assert sum("fixed line queued" in line for line in lines) == 1, lines
+    assert not any("A B C P M" in line for line in lines), lines
+
+
 def search():
     from src_leadagent.knowledge import ingest, pack, retrieve
     parts = [f"T{i}\n" + "x" * 160 for i in range(7)]
@@ -190,6 +207,7 @@ if __name__ == "__main__":
     asyncio.run(pan_pieces())
     asyncio.run(pan_timing())
     asyncio.run(ending())
+    asyncio.run(event_log())
     if "--live" in sys.argv:
         search()
     print("all checks passed")

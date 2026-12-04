@@ -5,6 +5,8 @@ The log mask for PAN values is separate, in logs.py.
 
 import re
 
+from loguru import logger
+
 from pipecat.audio.vad.vad_analyzer import VADParams
 from pipecat.frames.frames import UserIdleTimeoutUpdateFrame, VADParamsUpdateFrame
 from pipecat.processors.frame_processor import FrameDirection
@@ -84,6 +86,7 @@ async def set_pan_mode(llm, on: bool):
     idle = settings.pan_idle_timeout if on else settings.user_idle_timeout
     params = VADParams(confidence=settings.vad_confidence, start_secs=settings.vad_start_secs,
                        stop_secs=stop, min_volume=settings.vad_min_volume)
+    logger.debug(f"[lead] PAN turn timing {'on' if on else 'off'}")
     # upstream: the VAD and idle timer live in the user aggregator, just before the LLM
     await llm.push_frame(VADParamsUpdateFrame(params=params), FrameDirection.UPSTREAM)
     await llm.push_frame(UserIdleTimeoutUpdateFrame(timeout=idle), FrameDirection.UPSTREAM)
