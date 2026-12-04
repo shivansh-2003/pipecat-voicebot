@@ -15,12 +15,12 @@ from pipecat.frames.frames import (
 from pipecat.services.llm_service import FunctionCallParams
 from pipecat.services.settings import LLMSettings
 
-from src_leadagent.agent.lead_form import LeadForm
-from src_leadagent.agent.tools.instrument import Instrument
-from src_leadagent.config import settings
-from src_leadagent.knowledge import retrieve
-from src_leadagent.prompts.lines import LINES
-from src_leadagent.prompts.system_prompt import build_system_prompt
+from src.agent.lead_form import LeadForm
+from src.agent.tools.instrument import Instrument
+from src.config import settings
+from src.knowledge import retrieve
+from src.prompts.lines import LINES
+from src.prompts.system_prompt import build_system_prompt
 
 
 class SwitchVoiceFrame(ManuallySwitchServiceFrame, UninterruptibleFrame):

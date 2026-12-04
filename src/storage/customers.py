@@ -17,8 +17,8 @@
 
 Saving the same email again updates the person instead of creating a duplicate.
 
-Run once by hand (also runs when server_leadagent.py starts):
-    python -m src_leadagent.storage.customers
+Run once by hand (also runs when server.py starts):
+    python -m src.storage.customers
 """
 
 import asyncio
@@ -28,10 +28,10 @@ from loguru import logger
 from pymongo import ASCENDING, DESCENDING, IndexModel
 from pymongo.errors import PyMongoError
 
-from src_leadagent.agent import domain
-from src_leadagent.agent import validators as v
-from src_leadagent.config import settings
-from src_leadagent.storage.db import get_db
+from src.agent import domain
+from src.agent import validators as v
+from src.config import settings
+from src.storage.db import get_db
 
 CUSTOMERS = "customer_details"
 

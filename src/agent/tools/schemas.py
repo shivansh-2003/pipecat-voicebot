@@ -3,9 +3,9 @@
 from pipecat.adapters.llm.schemas.function_schema import FunctionSchema
 from pipecat.adapters.llm.schemas.tools_schema import ToolsSchema
 
-from src_leadagent.agent.domain import CAREER_CATEGORIES
-from src_leadagent.agent.fields import SPECS
-from src_leadagent.prompts.lines import LINES
+from src.agent.domain import CAREER_CATEGORIES
+from src.agent.fields import SPECS
+from src.prompts.lines import LINES
 
 
 def build_tools() -> ToolsSchema:

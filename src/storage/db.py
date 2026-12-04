@@ -2,7 +2,7 @@
 
 from pymongo import AsyncMongoClient
 
-from src_leadagent.config import settings
+from src.config import settings
 
 _client: AsyncMongoClient | None = None
 

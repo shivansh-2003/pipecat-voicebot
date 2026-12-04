@@ -6,7 +6,7 @@ so we send plain text, for both the sections and the questions.
     ingest()    neighbouring `##` sections of a file joined into one chunk, safe to re-run
     retrieve()  what the get_additional_context tool calls
 
-    python -m src_leadagent.knowledge      re-ingest by hand (also runs at server start)
+    python -m src.knowledge      re-ingest by hand (also runs at server start)
 """
 
 import re
@@ -17,7 +17,7 @@ from hashlib import sha1
 from loguru import logger
 from pinecone import Pinecone
 
-from src_leadagent.config import ROOT, settings
+from src.config import ROOT, settings
 
 
 @cache

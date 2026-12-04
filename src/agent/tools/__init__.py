@@ -14,11 +14,11 @@ Each tool returns a small dict. On {"ok": false, "error": ...} the LLM reads
 the error to the user and asks again; it never decides validity itself.
 """
 
-from src_leadagent.agent.lead_form import LeadForm
-from src_leadagent.agent.tools.call import register_call_tools
-from src_leadagent.agent.tools.instrument import Instrument
-from src_leadagent.agent.tools.lead import register_lead_tools
-from src_leadagent.agent.tools.schemas import build_tools, reference_event
+from src.agent.lead_form import LeadForm
+from src.agent.tools.call import register_call_tools
+from src.agent.tools.instrument import Instrument
+from src.agent.tools.lead import register_lead_tools
+from src.agent.tools.schemas import build_tools, reference_event
 
 __all__ = ["build_tools", "reference_event", "register_tools"]
 

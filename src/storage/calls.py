@@ -3,8 +3,8 @@
     ensure_collection()  create `voicebot-history` with its schema + indexes (safe to re-run)
     CallRecorder         one per call: inserts the document, appends messages, saves metrics
 
-Run once by hand (also runs automatically when server_leadagent.py starts):
-    python -m src_leadagent.storage.calls
+Run once by hand (also runs automatically when server.py starts):
+    python -m src.storage.calls
 
 If MongoDB is down the bot keeps working; writes just log a warning.
 """
@@ -16,9 +16,9 @@ from datetime import datetime, timezone
 from loguru import logger
 from pymongo.errors import PyMongoError
 
-from src_leadagent.config import settings
-from src_leadagent.storage.db import get_db
-from src_leadagent.storage.schema import COLLECTION_NAME, INDEXES, VALIDATOR
+from src.config import settings
+from src.storage.db import get_db
+from src.storage.schema import COLLECTION_NAME, INDEXES, VALIDATOR
 
 def get_collection():
     return get_db()[COLLECTION_NAME]

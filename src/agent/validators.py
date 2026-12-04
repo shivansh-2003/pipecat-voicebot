@@ -9,7 +9,7 @@ import math
 import re
 from datetime import date, datetime
 
-from src_leadagent.agent.domain import CAREER_CATEGORIES, MAX_AGE, MAX_EXPERIENCE, MIN_AGE, MIN_WORKING_AGE
+from src.agent.domain import CAREER_CATEGORIES, MAX_AGE, MAX_EXPERIENCE, MIN_AGE, MIN_WORKING_AGE
 
 
 class ValidationError(ValueError):

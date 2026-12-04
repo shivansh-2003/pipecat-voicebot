@@ -1,4 +1,4 @@
-"""Checks for src_leadagent. No framework needed.
+"""Checks for src. No framework needed.
 
     python -m tests.test_leadagent          PAN rules and pieces, languages, PAN timing, hang-up
     python -m tests.test_leadagent --live   + ingest and policy search (needs OPENAI_API_KEY and PINECONE_API_KEY)
@@ -28,14 +28,14 @@ from pipecat.processors.aggregators.llm_response_universal import LLMContextAggr
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.tests.utils import run_test
 
-from src_leadagent.agent import validators as v
-from src_leadagent.agent.lead_form import FIELDS, LeadForm
-from src_leadagent.agent.pan import set_pan_mode, validate_pan
-from src_leadagent.agent.tools import register_tools
-from src_leadagent.config import settings
-from src_leadagent.prompts.lines import LINES
-from src_leadagent.logs import mask_pan
-from src_leadagent.pipeline.event_logger import EventLogger
+from src.agent import validators as v
+from src.agent.lead_form import FIELDS, LeadForm
+from src.agent.pan import set_pan_mode, validate_pan
+from src.agent.tools import register_tools
+from src.config import settings
+from src.prompts.lines import LINES
+from src.logs import mask_pan
+from src.pipeline.event_logger import EventLogger
 
 
 def pan_rules():
@@ -172,7 +172,7 @@ async def ending():
 async def event_log():
     """EventLogger writes each event once, and keeps what was said out of INFO."""
     lines = []
-    sink = logger.add(lines.append, level="INFO", format="{message}", filter="src_leadagent.pipeline.event_logger")
+    sink = logger.add(lines.append, level="INFO", format="{message}", filter="src.pipeline.event_logger")
     try:
         await run_test(Pipeline([IdentityFilter(), IdentityFilter()]), observers=[EventLogger()],
                        frames_to_send=[TextFrame("x"), TTSSpeakFrame("Your PAN is A B C P M")])
@@ -194,14 +194,14 @@ async def search_filler():
 
     llm = SimpleNamespace(register_function=lambda name, fn, **kw: tools.__setitem__(name, fn), push_frame=push)
     register_tools(llm, LeadForm(), "test")
-    with patch("src_leadagent.agent.tools.call.retrieve", lambda query: ["a policy"]):
+    with patch("src.agent.tools.call.retrieve", lambda query: ["a policy"]):
         await tools["get_additional_context"](SimpleNamespace(llm=llm, arguments={"query": "leave?"}, result_callback=callback))
     assert [f.text for f in pushed] == [LINES["en"]["filler_search"]] and pushed[0].append_to_context is False
     assert results == [None]
 
 
 def search():
-    from src_leadagent.knowledge import ingest, pack, retrieve
+    from src.knowledge import ingest, pack, retrieve
     parts = [f"T{i}\n" + "x" * 160 for i in range(7)]
     chunks = pack(parts)
     assert [s for c in chunks for s in c] == parts  # nothing lost, split or reordered

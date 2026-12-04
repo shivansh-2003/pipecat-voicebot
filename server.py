@@ -1,11 +1,12 @@
-"""FastAPI server.
+"""FastAPI server for the lead agent (src), on port 8001.
 
-    GET  /     -> the test page (static/index.html)
+    GET  /     -> the lead agent page (static/leadagent.html)
     WS   /ws   -> one Pipecat pipeline per browser connection
 
-Run:  python server.py     then open http://localhost:8000
+Run:  python server.py     then open http://localhost:8001
 """
 
+import asyncio
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -24,26 +25,35 @@ from loguru import logger
 
 from src.bot import run_bot
 from src.config import settings
-from src.storage.mongo import ensure_collection
+from src.knowledge import ingest
+from src.logs import setup_file_logging
+from src.storage.customers import ensure_customers_collection
+from src.storage.calls import ensure_collection
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    await ensure_collection()  # creates voicebot.voicebot-history + indexes if missing
+    logger.info(f"Logging to {setup_file_logging()}")
+    await ensure_collection()  # voicebot.voicebot-history (call transcripts + metrics)
+    await ensure_customers_collection()  # voicebot.customer_details (validated leads)
+    try:
+        logger.info(f"Policies ready: {await asyncio.to_thread(ingest)} chunks")
+    except Exception as e:  # lead capture still works without policy search
+        logger.warning(f"Policy ingest failed, get_additional_context won't find anything: {e}")
     yield
 
 
-app = FastAPI(title="Pipecat Voicebot Starter", lifespan=lifespan)
+app = FastAPI(title="Pipecat Lead Agent", lifespan=lifespan)
 STATIC = Path(__file__).parent / "static"
 
 
 @app.get("/")
 async def index():
-    return FileResponse(STATIC / "index.html")
+    return FileResponse(STATIC / "leadagent.html")
 
 
 @app.get("/health")
 async def health():
-    return {"ok": True, "llm": settings.ollama_model, "stt": settings.stt_model, "tts": settings.tts_model}
+    return {"ok": True, "llm": settings.llm_model, "stt": settings.stt_model, "tts": settings.tts_model}
 
 
 @app.websocket("/ws")
@@ -59,7 +69,12 @@ async def websocket_endpoint(websocket: WebSocket):
 if __name__ == "__main__":
     if not settings.assemblyai_api_key:
         raise SystemExit("ASSEMBLYAI_API_KEY is missing. Copy .env.example to .env and fill it in.")
+    if not settings.cartesia_api_key:
+        raise SystemExit("CARTESIA_API_KEY is missing (Hindi voice). Add it to .env.")
+    if not settings.openai_api_key:
+        raise SystemExit("OPENAI_API_KEY is missing (LLM). Add it to .env.")
     # Bind on all interfaces, but open the page via localhost: browsers only
     # allow the microphone on secure origins, and http://0.0.0.0 is not one.
-    logger.info("Open http://localhost:8000 in your browser (not 0.0.0.0)")
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    port = int(os.getenv("PORT", "8001"))  # hosts such as Render set PORT
+    logger.info(f"Open http://localhost:{port} in your browser (not 0.0.0.0)")
+    uvicorn.run(app, host="0.0.0.0", port=port)

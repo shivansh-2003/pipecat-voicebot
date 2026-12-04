@@ -53,30 +53,24 @@ ollama serve                # if Ollama isn't already running
 python server.py
 ```
 
-Open **http://localhost:8000**, click **Connect & talk**, allow the microphone, and speak.
+Open **http://localhost:8001**, click **Connect & talk**, allow the microphone, and speak.
 
-Check that settings loaded: http://localhost:8000/health
+Check that settings loaded: http://localhost:8001/health
 
 ## 4. Project layout
 
 ```
-server.py                         FastAPI: serves the page + /ws WebSocket
-static/index.html                 Mic capture, audio playback, live transcript
-src/
-  config.py                       Reads .env (keys, models, VAD, sample rates)
-  bot.py                          Builds and runs the pipeline per connection
-  serializers/browser_serializer.py   Browser bytes/JSON <-> Pipecat frames
-  services/factory.py             make_stt() / make_llm() / make_tts()
-  processors/audio_inspector.py   Prints bytes, ms, volume of audio frames
-  processors/ui_events.py         Sends transcripts + status to the page
-  handlers/idle.py                Silence nudges, then hang up
-  prompts/system_prompt.py        System prompt + greeting
-  processors/metrics_recorder.py  Collects TTFB / tokens / usage per call
-  storage/schema.py               voicebot-history collection schema + indexes
-  storage/mongo.py                Creates the collection, saves each call
-src_leadagent/                    Lead agent: form tools, PAN capture, policy search (Pinecone)
+server.py                         FastAPI: serves the page + /ws WebSocket, port 8001
+static/leadagent.html             Mic capture, audio playback, live transcript, lead card
+src/                              Lead agent: form tools, PAN capture, policy search (Pinecone)
                                   English + Hindi; needs OPENAI_API_KEY, CARTESIA_API_KEY and PINECONE_API_KEY in .env
-server_leadagent.py               its server, port 8001
+  bot.py                          Builds and runs the pipeline per connection
+  config.py                       All settings; only secrets come from .env
+  agent/                          Lead form, validators, LLM tools
+  pipeline/                       Serializer, UI events, idle handling, logging, metrics
+  services/factory.py             make_stt() / make_llm() / make_tts()
+  prompts/                        System prompt + fixed lines
+  storage/                        MongoDB: call history and customer details
 kb/docs/                          policy docs it searches
 tests/test_leadagent.py           python -m tests.test_leadagent [--live]
 ```
@@ -106,7 +100,7 @@ Formula: **bytes = sample_rate × seconds × 2** (16-bit = 2 bytes per sample, m
 | `ASSEMBLYAI_API_KEY is missing` | Create `.env` from `.env.example` and add the key |
 | Bot never answers, LLM errors in console | Is `ollama serve` running? Does `ollama list` show `flint:latest`? |
 | Bot interrupts itself | Use headphones (speaker audio leaks into the mic) |
-| No mic prompt | Open via `http://localhost:8000`. Browsers block the mic on plain `http://` for other hosts |
+| No mic prompt | Open via `http://localhost:8001`. Browsers block the mic on plain `http://` for other hosts |
 | Silero / 16 kHz error | Silero only supports 8000 or 16000 Hz input: keep `AUDIO_IN_SAMPLE_RATE=16000` |
 
 ## 8. Where we go next (inside `src/`)

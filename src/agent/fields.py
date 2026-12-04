@@ -7,9 +7,9 @@ Adding a field also needs: an attribute on LeadForm, the Mongo validator and doc
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from src_leadagent.agent import validators as v
-from src_leadagent.agent.domain import CAREER_CATEGORIES, MAX_AGE, MAX_EXPERIENCE, MIN_AGE, MIN_WORKING_AGE
-from src_leadagent.agent.pan import validate_pan
+from src.agent import validators as v
+from src.agent.domain import CAREER_CATEGORIES, MAX_AGE, MAX_EXPERIENCE, MIN_AGE, MIN_WORKING_AGE
+from src.agent.pan import validate_pan
 
 
 @dataclass(frozen=True)

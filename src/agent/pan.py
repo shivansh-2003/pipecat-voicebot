@@ -11,9 +11,9 @@ from pipecat.audio.vad.vad_analyzer import VADParams
 from pipecat.frames.frames import UserIdleTimeoutUpdateFrame, VADParamsUpdateFrame
 from pipecat.processors.frame_processor import FrameDirection
 
-from src_leadagent.agent.validators import ValidationError
-from src_leadagent.config import settings
-from src_leadagent.prompts.lines import LINES
+from src.agent.validators import ValidationError
+from src.config import settings
+from src.prompts.lines import LINES
 
 _PAN_RE = re.compile(r"[A-Z]{3}P[A-Z][0-9]{4}[A-Z]")  # 3 letters, P, 1 letter, 4 digits, 1 letter
 

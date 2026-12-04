@@ -8,8 +8,8 @@ and only when every field is present and the cross-field rules pass.
 from dataclasses import dataclass, field
 from datetime import date
 
-from src_leadagent.agent import validators as v
-from src_leadagent.agent.fields import SPECS
+from src.agent import validators as v
+from src.agent.fields import SPECS
 
 FIELDS = list(SPECS)  # in the order they are asked
 

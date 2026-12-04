@@ -7,11 +7,11 @@ from loguru import logger
 from pipecat.frames.frames import TTSSpeakFrame
 from pipecat.services.llm_service import FunctionCallParams
 
-from src_leadagent.agent import pan
-from src_leadagent.agent.fields import SPECS
-from src_leadagent.agent.lead_form import LeadForm
-from src_leadagent.agent.tools.instrument import Instrument
-from src_leadagent.storage.customers import save_customer
+from src.agent import pan
+from src.agent.fields import SPECS
+from src.agent.lead_form import LeadForm
+from src.agent.tools.instrument import Instrument
+from src.storage.customers import save_customer
 
 
 def register_lead_tools(instrument: Instrument, form: LeadForm, session_id: str, notify):

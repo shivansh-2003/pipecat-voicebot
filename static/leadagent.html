@@ -266,7 +266,7 @@ function handleEvent(msg) {
 
 // ---------- Lead reference card ----------
 // Built from the server's lead_reference event, so labels, rules and categories
-// always match src_leadagent/agent/fields.py.
+// always match src/agent/fields.py.
 function renderReference(msg) {
   $("fields").replaceChildren(...msg.fields.map((f) => {
     const el = document.createElement("div");
