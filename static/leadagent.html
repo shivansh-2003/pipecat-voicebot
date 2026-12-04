@@ -75,7 +75,7 @@
     <div id="log"></div>
     <aside class="side">
       <section class="card">
-        <h2>Lead details <span class="progress" id="progress">0 / 6</span></h2>
+        <h2>Lead details <span class="progress" id="progress">0 / 7</span></h2>
         <div id="fields"><p class="empty">Connect to load the form.</p></div>
         <div class="banner" id="banner"></div>
       </section>
@@ -297,7 +297,7 @@ function renderUpdate(msg) {
     el.classList.remove("flash", "bad"); void el.offsetWidth;  // restart animation
     if (msg.partial != null) {  // PAN still incomplete
       el.classList.remove("ok");
-      err.hidden = false; err.textContent = `So far: ${msg.partial}`;
+      err.hidden = !msg.partial; err.textContent = `So far: ${msg.partial}`;  // empty after "restart"
     } else if (msg.ok) {
       el.classList.add("ok", "flash"); err.hidden = true;
     } else {
