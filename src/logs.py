@@ -15,8 +15,13 @@ def mask_pan(record) -> bool:
     return True
 
 
-def setup_file_logging() -> Path:
+def setup_file_logging() -> Path | None:
+    """The log file's path, or None where the disk is read-only (Vercel): the console still logs."""
     path = ROOT / settings.log_file
-    logger.add(path, level=settings.log_level, rotation=settings.log_rotation, retention=settings.log_retention,
-               filter=mask_pan, diagnose=False)  # diagnose would print variable values in tracebacks
+    try:
+        logger.add(path, level=settings.log_level, rotation=settings.log_rotation, retention=settings.log_retention,
+                   filter=mask_pan, diagnose=False)  # diagnose would print variable values in tracebacks
+    except OSError as e:
+        logger.warning(f"No log file, {path} is not writable: {e}")
+        return None
     return path
