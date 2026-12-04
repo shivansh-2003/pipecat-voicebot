@@ -8,7 +8,7 @@ Frame flow (top to bottom = downstream):
 
     transport.input()      browser PCM bytes -> RNNoise -> InputAudioRawFrame (+ Silero VAD runs on these)
     AudioInspector         (optional) prints bytes / ms / volume of each audio frame
-    stt                    InputAudioRawFrame -> TranscriptionFrame  (AssemblyAI)
+    stt                    InputAudioRawFrame -> TranscriptionFrame  (ElevenLabs)
     UIEventSender(user)    sends transcripts + speaking status to the page
     user aggregator        VAD + turn detection; on end of turn adds your text to the context
     llm                    context -> LLMTextFrame tokens  (OpenAI)

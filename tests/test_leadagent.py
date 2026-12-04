@@ -8,6 +8,7 @@ import asyncio
 import sys
 from dataclasses import replace
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from loguru import logger
 
@@ -181,6 +182,24 @@ async def event_log():
     assert not any("A B C P M" in line for line in lines), lines
 
 
+async def search_filler():
+    """Only the policy search speaks a filler, and the LLM still replies afterwards."""
+    tools, pushed, results = {}, [], []
+
+    async def push(frame, *a):
+        pushed.append(frame)
+
+    async def callback(result, properties=None):
+        results.append(properties)
+
+    llm = SimpleNamespace(register_function=lambda name, fn, **kw: tools.__setitem__(name, fn), push_frame=push)
+    register_tools(llm, LeadForm(), "test")
+    with patch("src_leadagent.agent.tools.call.retrieve", lambda query: ["a policy"]):
+        await tools["get_additional_context"](SimpleNamespace(llm=llm, arguments={"query": "leave?"}, result_callback=callback))
+    assert [f.text for f in pushed] == [LINES["en"]["filler_search"]] and pushed[0].append_to_context is False
+    assert results == [None]
+
+
 def search():
     from src_leadagent.knowledge import ingest, pack, retrieve
     parts = [f"T{i}\n" + "x" * 160 for i in range(7)]
@@ -208,6 +227,7 @@ if __name__ == "__main__":
     asyncio.run(pan_timing())
     asyncio.run(ending())
     asyncio.run(event_log())
+    asyncio.run(search_filler())
     if "--live" in sys.argv:
         search()
     print("all checks passed")

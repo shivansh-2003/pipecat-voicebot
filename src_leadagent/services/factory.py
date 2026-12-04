@@ -5,9 +5,9 @@ providers (Sarvam, Deepgram, Cartesia...) without touching bot.py.
 """
 
 from pipecat.pipeline.service_switcher import ServiceSwitcher
-from pipecat.services.assemblyai.stt import AssemblyAISTTService
 from pipecat.services.assemblyai.tts import AssemblyAITTSService
 from pipecat.services.cartesia.tts import CartesiaTTSService
+from pipecat.services.elevenlabs.stt import ElevenLabsRealtimeSTTService
 from pipecat.services.openai.llm import OpenAILLMService
 from pipecat.transcriptions.language import Language
 
@@ -15,15 +15,16 @@ from src_leadagent.config import settings
 from src_leadagent.prompts.system_prompt import build_system_prompt
 
 
-def make_stt() -> AssemblyAISTTService:
-    """AssemblyAI streaming speech-to-text (Universal-3 Pro)."""
-    return AssemblyAISTTService(
-        api_key=settings.assemblyai_api_key,
-        settings=AssemblyAISTTService.Settings(
-            model=settings.stt_model, language_codes=[Language(code) for code in settings.stt_languages]),
-        # True (default) = Pipecat's VAD + Smart Turn decide when you finished
-        # speaking. AssemblyAI just returns transcripts fast.
-        vad_force_turn_endpoint=True,
+def make_stt() -> ElevenLabsRealtimeSTTService:
+    """ElevenLabs Scribe streaming speech-to-text."""
+    # Default commit strategy is manual: Pipecat's VAD + Smart Turn decide when you finished speaking.
+    return ElevenLabsRealtimeSTTService(
+        api_key=settings.elevenlabs_api_key,
+        settings=ElevenLabsRealtimeSTTService.Settings(
+            model=settings.stt_model,
+            language=Language(settings.stt_language),
+            secondary_languages=list(settings.stt_secondary_languages),
+        ),
     )
 
 

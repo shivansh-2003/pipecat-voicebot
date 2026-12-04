@@ -17,6 +17,7 @@ from pipecat.services.settings import LLMSettings
 
 from src_leadagent.agent.lead_form import LeadForm
 from src_leadagent.agent.tools.instrument import Instrument
+from src_leadagent.config import settings
 from src_leadagent.knowledge import retrieve
 from src_leadagent.prompts.lines import LINES
 from src_leadagent.prompts.system_prompt import build_system_prompt
@@ -29,6 +30,9 @@ class SwitchVoiceFrame(ManuallySwitchServiceFrame, UninterruptibleFrame):
 def register_call_tools(instrument: Instrument, form: LeadForm, voices=None):
     async def additional_context(params: FunctionCallParams):
         query = str(params.arguments.get("query", ""))
+        if settings.search_filler:  # kept out of the context, so the model never sees it
+            logger.info("[filler] searching the policies")
+            await params.llm.push_frame(TTSSpeakFrame(LINES[form.language]["filler_search"], append_to_context=False))
         start = time.perf_counter()
         try:
             sections = await asyncio.to_thread(retrieve, query)  # off the audio loop

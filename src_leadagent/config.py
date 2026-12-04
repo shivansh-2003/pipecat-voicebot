@@ -1,8 +1,8 @@
 """All settings in one place.
 
 Only secrets are read from the environment / .env file
-(ASSEMBLYAI_API_KEY, CARTESIA_API_KEY, OPENAI_API_KEY,
-PINECONE_API_KEY, MONGODB_URI). Everything else is hardcoded here; edit the values below.
+(ELEVENLABS_API_KEY, ASSEMBLYAI_API_KEY, CARTESIA_API_KEY,
+OPENAI_API_KEY, PINECONE_API_KEY, MONGODB_URI). Everything else is hardcoded here; edit the values below.
 Every other module imports `settings`.
 """
 
@@ -19,14 +19,17 @@ ROOT = Path(__file__).parent.parent  # the project root
 
 @dataclass(frozen=True)
 class Settings:
-    # --- AssemblyAI (used for BOTH speech-to-text and text-to-speech) ---
-    # Secret: the only value taken from the environment.
+    # --- ElevenLabs: speech-to-text ---
+    elevenlabs_api_key: str = os.getenv("ELEVENLABS_API_KEY", "")
+    stt_model: str = "scribe_v2_realtime"
+    stt_language: str = "en-IN"  # Pipecat sends the base language, "eng": no Indian-English code exists there
+    stt_secondary_languages: tuple[str, ...] = ("hi",)  # callers may switch to Hindi
+
+    # --- AssemblyAI: English text-to-speech ---
     assemblyai_api_key: str = os.getenv("ASSEMBLYAI_API_KEY", "")
-    stt_model: str = "universal-3-6-pro"
     tts_model: str = "assemblyai-tts-1"
     # Empty = AssemblyAI default voice (Audrey). Try a library slug like "aai-jane".
     tts_voice: str = ""
-    stt_languages: tuple[str, ...] = ("en", "hi")  # what callers may speak
 
     # --- Cartesia: text-to-speech while the call is in Hindi (AssemblyAI has no Hindi voice) ---
     cartesia_api_key: str = os.getenv("CARTESIA_API_KEY", "")
@@ -75,6 +78,9 @@ class Settings:
     # --- PAN step: callers spell it slowly ---
     pan_vad_stop_secs: float = 1.5  # silence that ends a turn (normal: vad_stop_secs)
     pan_idle_timeout: float = 20  # silence before "Are you still there?" (normal: user_idle_timeout)
+
+    # --- Filler line while the policies are searched ---
+    search_filler: bool = True
 
     # --- Silence handling ---
     user_idle_timeout: float = 8

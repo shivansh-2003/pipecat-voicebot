@@ -75,7 +75,7 @@ src/
   storage/schema.py               voicebot-history collection schema + indexes
   storage/mongo.py                Creates the collection, saves each call
 src_leadagent/                    Lead agent: form tools, PAN capture, policy search (Pinecone)
-                                  English + Hindi; needs OPENAI_API_KEY, CARTESIA_API_KEY and PINECONE_API_KEY in .env
+                                  English + Hindi; needs ELEVENLABS_API_KEY, OPENAI_API_KEY, CARTESIA_API_KEY and PINECONE_API_KEY in .env
 server_leadagent.py               its server, port 8001
 kb/docs/                          policy docs it searches
 tests/test_leadagent.py           python -m tests.test_leadagent [--live]
