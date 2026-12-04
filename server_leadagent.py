@@ -67,8 +67,6 @@ async def websocket_endpoint(websocket: WebSocket):
 
 
 if __name__ == "__main__":
-    if not settings.elevenlabs_api_key:
-        raise SystemExit("ELEVENLABS_API_KEY is missing (speech-to-text). Add it to .env.")
     if not settings.assemblyai_api_key:
         raise SystemExit("ASSEMBLYAI_API_KEY is missing. Copy .env.example to .env and fill it in.")
     if not settings.cartesia_api_key:
