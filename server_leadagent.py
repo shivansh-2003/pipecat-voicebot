@@ -28,7 +28,7 @@ from src_leadagent.config import settings
 from src_leadagent.knowledge import ingest
 from src_leadagent.logs import setup_file_logging
 from src_leadagent.storage.customers import ensure_customers_collection
-from src_leadagent.storage.mongo import ensure_collection
+from src_leadagent.storage.calls import ensure_collection
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):

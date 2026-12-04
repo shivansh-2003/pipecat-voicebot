@@ -1,7 +1,7 @@
 """bot.py (lead agent): collects name, email, pincode, career interest, DOB and
 experience over voice, validates each through tools, saves to customer_details.
 
-Same pipeline as src/bot.py; the differences are the LLM tools (agent/tools.py)
+Same pipeline as src/bot.py; the differences are the LLM tools (agent/tools/)
 and the per-call LeadForm that holds the validated answers.
 
 Frame flow (top to bottom = downstream):
@@ -43,16 +43,15 @@ from pipecat.workers.runner import WorkerRunner
 
 from src_leadagent.agent.lead_form import LeadForm
 from src_leadagent.agent.tools import build_tools, reference_event, register_tools
-from src_leadagent.config import settings
-from src_leadagent.handlers.idle import IdleHandler
-from src_leadagent.logs import ROOT
-from src_leadagent.processors.audio_inspector import AudioInspector
-from src_leadagent.processors.metrics_recorder import MetricsRecorder
-from src_leadagent.processors.ui_events import UIEventSender
+from src_leadagent.config import ROOT, settings
+from src_leadagent.pipeline.idle import IdleHandler
+from src_leadagent.pipeline.audio_inspector import AudioInspector
+from src_leadagent.pipeline.metrics import MetricsRecorder
+from src_leadagent.pipeline.ui_events import UIEventSender
 from src_leadagent.prompts.system_prompt import GREETING
-from src_leadagent.serializers.browser_serializer import BrowserFrameSerializer
+from src_leadagent.pipeline.serializer import BrowserFrameSerializer
 from src_leadagent.services.factory import make_llm, make_stt, make_tts
-from src_leadagent.storage.mongo import CallRecorder
+from src_leadagent.storage.calls import CallRecorder
 
 
 def build_transport(websocket: WebSocket) -> FastAPIWebsocketTransport:

@@ -26,19 +26,21 @@ from pipecat.tests.utils import run_test
 
 from src_leadagent.agent import validators as v
 from src_leadagent.agent.lead_form import FIELDS, LeadForm
-from src_leadagent.agent.tools import register_tools, set_pan_mode
-from src_leadagent.config import LINES, settings
+from src_leadagent.agent.pan import set_pan_mode, validate_pan
+from src_leadagent.agent.tools import register_tools
+from src_leadagent.config import settings
+from src_leadagent.prompts.lines import LINES
 from src_leadagent.logs import mask_pan
 
 
 def pan_rules():
     for spoken in ("ABCPE1234F", "a b c p e 1 2 3 4 f", "A for Apple, B for Ball, C as in Cat, P, E, one two three four F",
                    "A-B-C-P-E-1-2-3-4-F."):
-        assert v.validate_pan(spoken) == "ABCPE1234F", spoken
-    assert v.validate_pan("A B C P E double one two two F") == "ABCPE1122F"
+        assert validate_pan(spoken) == "ABCPE1234F", spoken
+    assert validate_pan("A B C P E double one two two F") == "ABCPE1122F"
     for bad in ("ABCCE1234F", "ABCPE123F", "ABCPE12345", "AB1PE1234F", "ABCPE1234FF", ""):
         try:
-            v.validate_pan(bad)
+            validate_pan(bad)
         except v.ValidationError:
             continue
         raise AssertionError(f"accepted {bad!r}")

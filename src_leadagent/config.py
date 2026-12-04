@@ -8,10 +8,13 @@ Every other module imports `settings`.
 
 import os
 from dataclasses import dataclass
+from pathlib import Path
 
 from dotenv import load_dotenv
 
 load_dotenv()
+
+ROOT = Path(__file__).parent.parent  # the project root
 
 
 @dataclass(frozen=True)
@@ -35,11 +38,10 @@ class Settings:
     llm_model: str = "gpt-6-luna"
     # Chat Completions only allows tool calls for this model with "none". Also the fastest setting.
     llm_reasoning_effort: str = "none"
-    cartesia_api_key: str = os.getenv("CARTESIA_API_KEY", "")
 
     # --- Audio: sample rates on the browser <-> server WebSocket ---
     # Browser mic is captured at 16 kHz; bot audio is sent to the browser at 24 kHz.
-    # Keep these in sync with SAMPLE_RATE_IN / SAMPLE_RATE_OUT in static/index.html.
+    # Keep these in sync with SAMPLE_RATE_IN / SAMPLE_RATE_OUT in static/leadagent.html.
     audio_in_sample_rate: int = 16000
     audio_out_sample_rate: int = 24000
 
@@ -55,14 +57,14 @@ class Settings:
     pinecone_index: str = "voice"
     # ingest() deletes whatever else is in this namespace, so keep it for the policies only
     pinecone_namespace: str = "leadagent-policies"
-    kb_dirs: tuple[str, ...] = ("src_leadagent/kb", "kb/docs")  # every .md inside, from the project root
+    kb_dirs: tuple[str, ...] = ("kb/docs",)  # every .md inside, from the project root
     # closing_scripts is call dialogue; privacy promises the PAN is never read back, but this bot reads it back
     kb_skip: tuple[str, ...] = ("closing_scripts.md", "privacy.md")
     # characters per chunk; neighbouring `##` sections are joined to reach them (run ingest after a change)
     chunk_min_chars: int = 300
     chunk_target_chars: int = 400
     chunk_max_chars: int = 600
-    policy_top_k: int = 5  # the kb folders overlap, so copies of a section take slots
+    policy_top_k: int = 5  # the policy files overlap, so copies of a section take slots
     # cosine; only drops clearly unrelated text, the LLM judges the rest.
     # ponytail: a first guess for text-embedding-3-small; tune it with `python -m tests.test_leadagent --live`
     policy_max_distance: float = 0.7
@@ -91,28 +93,3 @@ class Settings:
 
 
 settings = Settings()
-
-
-# Fixed lines, spoken word for word. The call starts in "en"; the switch_language tool changes it.
-LINES = {
-    "en": {
-        "closing_saved": "Thank you for registering. Our team will reach out to you by email. Goodbye!",
-        "closing_unsaved": "Thanks for your time. Goodbye!",
-        "still_there": "Are you still there?",
-        "idle_goodbye": "Okay, I'll hang up now. Goodbye!",
-        "pan_partial": "You have given {n} of the 10 characters: {have}. Please tell me the remaining {left}.",
-        "pan_confirm": "Your PAN is {have}. Is that right?",
-        "pan_wrong": "Your PAN format is wrong. Please spell it again from the start.",
-        "pan_restart": "Okay, please spell your PAN again from the start.",
-    },
-    "hi": {
-        "closing_saved": "रजिस्टर करने के लिए धन्यवाद। हमारी टीम आपसे ईमेल पर संपर्क करेगी। नमस्ते!",
-        "closing_unsaved": "आपके समय के लिए धन्यवाद। नमस्ते!",
-        "still_there": "क्या आप सुन रहे हैं?",
-        "idle_goodbye": "ठीक है, मैं अब कॉल बंद कर रही हूँ। नमस्ते!",
-        "pan_partial": "आपने 10 में से {n} characters बताए हैं: {have}। कृपया बाकी {left} characters बताइए।",
-        "pan_confirm": "आपका PAN है: {have}। क्या यह सही है?",
-        "pan_wrong": "आपका PAN format गलत है। कृपया शुरू से दोबारा बोलिए।",
-        "pan_restart": "ठीक है, कृपया अपना PAN शुरू से दोबारा बोलिए।",
-    },
-}

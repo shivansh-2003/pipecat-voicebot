@@ -17,7 +17,7 @@ from pipecat.metrics.metrics import (
 )
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 
-from src_leadagent.storage.mongo import CallRecorder
+from src_leadagent.storage.calls import CallRecorder
 
 
 class MetricsRecorder(FrameProcessor):

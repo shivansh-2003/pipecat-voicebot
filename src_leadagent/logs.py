@@ -5,9 +5,8 @@ from pathlib import Path
 
 from loguru import logger
 
-from src_leadagent.config import settings
+from src_leadagent.config import ROOT, settings
 
-ROOT = Path(__file__).parent.parent
 _PAN_RE = re.compile(r"\b(?:[a-z][\s,.-]*){3}p[\s,.-]*[a-z][\s,.-]*(?:\d[\s,.-]*){4}[a-z]\b", re.I)
 
 

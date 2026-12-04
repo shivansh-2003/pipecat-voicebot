@@ -6,7 +6,7 @@ only tells the model to call a tool for every answer and to trust its result.
 
 from datetime import date
 
-from src_leadagent.agent.validators import CAREER_CATEGORIES, MAX_AGE, MIN_AGE
+from src_leadagent.agent.domain import CAREER_CATEGORIES, MAX_AGE, MIN_AGE
 
 _CATEGORY_LINES = "\n".join(f"- {label} (code: {code})" for code, label in CAREER_CATEGORIES.items())
 

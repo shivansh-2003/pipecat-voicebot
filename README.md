@@ -77,7 +77,7 @@ src/
 src_leadagent/                    Lead agent: form tools, PAN capture, policy search (Pinecone)
                                   English + Hindi; needs OPENAI_API_KEY, CARTESIA_API_KEY and PINECONE_API_KEY in .env
 server_leadagent.py               its server, port 8001
-kb/docs/                          extra policy docs it searches, with src_leadagent/kb/
+kb/docs/                          policy docs it searches
 tests/test_leadagent.py           python -m tests.test_leadagent [--live]
 ```
 

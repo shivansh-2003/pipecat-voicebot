@@ -1,4 +1,4 @@
-"""Strict validation for every lead field.
+"""Strict validation for every lead field (the PAN is in pan.py).
 
 Each validator takes the raw value the LLM passed to a tool and returns the
 clean value, or raises ValidationError with a short message the bot can say
@@ -9,28 +9,11 @@ import math
 import re
 from datetime import date, datetime
 
+from src_leadagent.agent.domain import CAREER_CATEGORIES, MAX_AGE, MAX_EXPERIENCE, MIN_AGE, MIN_WORKING_AGE
+
 
 class ValidationError(ValueError):
     pass
-
-
-# ---------------- career categories (the bot offers exactly these) ----------------
-CAREER_CATEGORIES: dict[str, str] = {
-    "software_engineering": "Software Engineering",
-    "data_science_ai": "Data Science and AI",
-    "product_management": "Product Management",
-    "ui_ux_design": "UI UX Design",
-    "digital_marketing": "Digital Marketing",
-    "sales_business_development": "Sales and Business Development",
-    "finance_accounting": "Finance and Accounting",
-    "human_resources": "Human Resources",
-}
-
-# ---------------- limits ----------------
-MIN_AGE = 18
-MAX_AGE = 65
-MIN_WORKING_AGE = 16  # experience can't start before this age
-MAX_EXPERIENCE = 50
 
 
 def today() -> date:
@@ -99,43 +82,6 @@ def validate_pincode(raw) -> str:
     if not re.fullmatch(r"[1-9][0-9]{5}", pin):
         raise ValidationError("A pincode must be exactly six digits and cannot start with zero.")
     return pin
-
-
-# ---------------- PAN (personal) ----------------
-_PAN_RE = re.compile(r"[A-Z]{3}P[A-Z][0-9]{4}[A-Z]")  # 3 letters, P, 1 letter, 4 digits, 1 letter
-
-
-_DIGIT_WORDS = {word: str(n) for words in (
-    "zero one two three four five six seven eight nine",
-    "shunya ek do teen char paanch chhe saat aath nau",
-    "शून्य एक दो तीन चार पांच छह सात आठ नौ",
-) for n, word in enumerate(words.split())} | {"oh": "0", "chaar": "4", "panch": "5", "chah": "6", "पाँच": "5", "छः": "6"}
-_DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
-
-
-def despell(text: str) -> str:
-    """Spoken characters to a string: 'A for Apple, double four' -> 'A44'."""
-    text = re.sub(r"\b([a-z])\s+(?:for|as in)\s+[a-z]+", r"\1", text.lower().translate(_DEVANAGARI_DIGITS))
-    out, repeat = "", 1
-    # unknown Devanagari words are kept, so they get rejected instead of silently dropped
-    for tok in re.findall(r"[a-z0-9]+|[\u0900-\u0963\u0971-\u097f]+", text):
-        if tok in ("double", "triple"):
-            repeat = 2 if tok == "double" else 3
-            continue
-        out += _DIGIT_WORDS.get(tok, tok) * repeat
-        repeat = 1
-    return out.upper()
-
-
-def validate_pan(raw) -> str:
-    pan = despell(str(raw))
-    if len(pan) != 10:
-        raise ValidationError(f"A PAN has ten characters, but I got {len(pan)}. Please spell it again slowly.")
-    if not _PAN_RE.fullmatch(pan):
-        if pan[3] != "P":
-            raise ValidationError("The fourth letter of a personal PAN must be P.")
-        raise ValidationError("A PAN has five letters, then four numbers, then one letter.")
-    return pan
 
 
 # ---------------- career interest ----------------

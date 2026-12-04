@@ -13,14 +13,11 @@ import re
 import time
 from functools import cache
 from hashlib import sha1
-from pathlib import Path
 
 from loguru import logger
 from pinecone import Pinecone
 
-from src_leadagent.config import settings
-
-ROOT = Path(__file__).parent.parent
+from src_leadagent.config import ROOT, settings
 
 
 @cache

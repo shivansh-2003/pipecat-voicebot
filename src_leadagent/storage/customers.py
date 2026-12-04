@@ -28,9 +28,10 @@ from loguru import logger
 from pymongo import ASCENDING, DESCENDING, IndexModel
 from pymongo.errors import PyMongoError
 
+from src_leadagent.agent import domain
 from src_leadagent.agent import validators as v
 from src_leadagent.config import settings
-from src_leadagent.storage.mongo import get_collection
+from src_leadagent.storage.db import get_db
 
 CUSTOMERS = "customer_details"
 
@@ -45,11 +46,11 @@ VALIDATOR = {
             "email": {"bsonType": "string", "pattern": r"^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,24}$", "maxLength": 254},
             "full_name": {"bsonType": "string", "minLength": 2, "maxLength": 60},
             "pincode": {"bsonType": "string", "pattern": r"^[1-9][0-9]{5}$"},
-            "career_interest": {"enum": list(v.CAREER_CATEGORIES)},
-            "career_interest_label": {"enum": list(v.CAREER_CATEGORIES.values())},
+            "career_interest": {"enum": list(domain.CAREER_CATEGORIES)},
+            "career_interest_label": {"enum": list(domain.CAREER_CATEGORIES.values())},
             "date_of_birth": {"bsonType": "date"},
-            "age_at_submission": {"bsonType": "int", "minimum": v.MIN_AGE, "maximum": v.MAX_AGE},
-            "years_of_experience": {"bsonType": ["double", "int"], "minimum": 0, "maximum": v.MAX_EXPERIENCE},
+            "age_at_submission": {"bsonType": "int", "minimum": domain.MIN_AGE, "maximum": domain.MAX_AGE},
+            "years_of_experience": {"bsonType": ["double", "int"], "minimum": 0, "maximum": domain.MAX_EXPERIENCE},
             # ponytail: PAN in plain text, encrypt before this leaves local development
             "pan": {"bsonType": "string", "pattern": r"^[A-Z]{3}P[A-Z][0-9]{4}[A-Z]$"},
             "session_id": {"bsonType": "string"},
@@ -68,7 +69,7 @@ INDEXES = [
 
 
 def _customers():
-    return get_collection().database[CUSTOMERS]
+    return get_db()[CUSTOMERS]
 
 
 async def ensure_customers_collection() -> bool:
@@ -93,7 +94,7 @@ async def save_customer(form, session_id: str) -> str | None:
         "full_name": form.full_name,
         "pincode": form.pincode,
         "career_interest": form.career_interest,
-        "career_interest_label": v.CAREER_CATEGORIES[form.career_interest],
+        "career_interest_label": domain.CAREER_CATEGORIES[form.career_interest],
         "date_of_birth": datetime.combine(form.date_of_birth, time.min, tzinfo=timezone.utc),
         "age_at_submission": v.age_on(form.date_of_birth, v.today()),
         "years_of_experience": float(form.years_of_experience),

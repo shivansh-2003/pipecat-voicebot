@@ -10,7 +10,7 @@ from loguru import logger
 from pipecat.frames.frames import EndWorkerFrame, TTSSpeakFrame
 from pipecat.processors.frame_processor import FrameDirection
 
-from src_leadagent.config import LINES
+from src_leadagent.prompts.lines import LINES
 
 
 class IdleHandler:

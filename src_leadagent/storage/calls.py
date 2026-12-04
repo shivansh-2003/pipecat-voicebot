@@ -1,10 +1,10 @@
-"""MongoDB access for call history.
+"""Call history in MongoDB.
 
     ensure_collection()  create `voicebot-history` with its schema + indexes (safe to re-run)
     CallRecorder         one per call: inserts the document, appends messages, saves metrics
 
 Run once by hand (also runs automatically when server_leadagent.py starts):
-    python -m src_leadagent.storage.mongo
+    python -m src_leadagent.storage.calls
 
 If MongoDB is down the bot keeps working; writes just log a warning.
 """
@@ -14,20 +14,14 @@ import uuid
 from datetime import datetime, timezone
 
 from loguru import logger
-from pymongo import AsyncMongoClient
 from pymongo.errors import PyMongoError
 
 from src_leadagent.config import settings
+from src_leadagent.storage.db import get_db
 from src_leadagent.storage.schema import COLLECTION_NAME, INDEXES, VALIDATOR
 
-_client: AsyncMongoClient | None = None
-
-
 def get_collection():
-    global _client
-    if _client is None:
-        _client = AsyncMongoClient(settings.mongodb_uri, serverSelectionTimeoutMS=2000, tz_aware=True)
-    return _client[settings.mongodb_db][COLLECTION_NAME]
+    return get_db()[COLLECTION_NAME]
 
 
 async def ensure_collection() -> bool:
